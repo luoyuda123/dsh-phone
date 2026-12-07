@@ -53,13 +53,16 @@ if (window.__dshPhoneRegistered) {
 
       async function resolvePort() {
         if (cachedPort) return cachedPort
-        for (const p of PORTS) {
-          try {
-            const r = await fetch('http://127.0.0.1:' + p + '/health', { cache: 'no-store' })
-            if (!r.ok) continue
-            const j = await r.json()
-            if (j && j.app === 'dsh-phone') { cachedPort = String(p); return cachedPort }
-          } catch (e) { /* 该端口没服务 */ }
+        for (let attempt = 0; attempt < 12; attempt++) {
+          for (const p of PORTS) {
+            try {
+              const r = await fetch('http://127.0.0.1:' + p + '/health', { cache: 'no-store' })
+              if (!r.ok) continue
+              const j = await r.json()
+              if (j && j.app === 'dsh-phone') { cachedPort = String(p); return cachedPort }
+            } catch (e) { /* 该端口没服务 */ }
+          }
+          await new Promise((r) => setTimeout(r, 500))
         }
         return ''
       }
