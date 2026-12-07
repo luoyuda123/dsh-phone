@@ -45,5 +45,13 @@
     "emulator",
     "android"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luoyuda123/dsh-phone.git"
+  },
+  "homepage": "https://github.com/luoyuda123/dsh-phone#readme",
+  "bugs": {
+    "url": "https://github.com/luoyuda123/dsh-phone/issues"
+  }
 }
