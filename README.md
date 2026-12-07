@@ -1,26 +1,23 @@
-# dsh-ldplayer-scrcpy
+# dsh-phone
 
-**DSH 的雷电模拟器 provider** —— 把雷电模拟器（LDPlayer）的实例接进 DSH 右侧栏：
-看见画面、点得动、键盘能直接打字，AI 也能截图 / 读控件 / 点按。
+**DSH 右侧栏里的一台手机。** 点会话右上角的「手机」，侧栏里就出现一台能点、能打字、能装 APK 的安卓机；
+雷电模拟器（LDPlayer 9）在后台无窗口跑着，你看到的就是这台机器本身，不是"某个投屏插件的设备列表"。
 
-> 界面、AI 工具、设备与焦点、权限门禁都在 [`@nszzj/dsh-scrcpy-core`](https://github.com/ns-zzj/dsh-scrcpy-core) 里；
-> 本包只负责「雷电实例怎么发现、怎么启动、怎么连、怎么出画面」。
-> 装 **core + 本包** 两个，手机（安卓/鸿蒙）与雷电可以同时开着，各占一个侧栏标签页。
-
-![雷电模拟器在 DSH 右侧栏里](docs/screenshot.png)
-
-> 实机截屏：菜单里多了「雷电」组（ld-0 / ld-1 / ld-2），点「启动」后画面直接进右侧栏标签页 `投屏 · ld-0`，
-> 面板显示 `已连接 · 256 帧 / 3.1 MB`，雷电自己的窗口全程没露头。
+![手机在 DSH 右侧栏](docs/shot.png)
 
 ---
 
-## 为什么是投屏，而不是把雷电窗口塞进侧栏
+## 这不是"投屏查看器"
 
-DSH 的右侧栏是网页（Electron 渲染层），**塞不进一个原生 Windows 窗口**。
-所以这里走的是和手机投屏同一条路：把模拟器的 Android 画面用 `scrcpy-server` 编成 H.264，
-推进侧栏里的解码面板；鼠标点按 = 触摸，键盘 = 设备的外接键盘。
+之前那版是把雷电登记进别人的 scrcpy 菜单，侧栏里是别人插件的一张面板——壳是别人的，设备是"连上去的"。
 
-好处是：雷电窗口可以最小化甚至被挡住，侧栏里的画面照样能操作；多个实例可以并排开。
+这版反过来了：
+
+- **面板是自己的**：`client/` 在右侧栏注册自己的标签页，`web/` 是这台手机的界面（外框、状态栏、导航、工具栏）。
+- **服务是自己的**：`lib/` 自己起 `http://127.0.0.1:39571` 与 `ws://…/ws`，不依赖 `dsh-scrcpy-core`，也不出现在「scrcpy 菜单」里。
+- **设备是"开机"出来的**：点「开机」= `ldconsole launch` + 等 `sys.boot_completed` + 起 scrcpy-server，全程没有雷电窗口。
+
+引擎仍然是雷电的 Android（本机唯一能跑满帧的引擎）。真要用 Google 官方模拟器，需要开 Windows Hypervisor Platform 并重启，和雷电的 VirtualBox 会打架，系统镜像还要另外下 2–3 GB，所以没走那条路。
 
 ---
 
@@ -28,116 +25,99 @@ DSH 的右侧栏是网页（Electron 渲染层），**塞不进一个原生 Wind
 
 | | |
 |---|---|
-| **实例一张表** | `ldconsole list2` 发现全部实例：名字、分辨率、DPI、是否在跑；**没启动的也会列出来** |
-| **点「启动」就开机** | 点未启动实例的「启动」，插件替你 `ldconsole launch --index N`，等 `sys.boot_completed` 后自动投屏（首次冷启动约 10–60 秒） |
-| **多开** | 每个实例独立 adb 串号、独立隧道端口、独立侧栏标签页；同时开几个互不打架 |
-| **点按 / 滑动** | 鼠标点、拖 = 真实触摸事件（走 scrcpy control 通道，不是 `input tap` 轮询） |
-| **电脑键盘直输** | UHID 虚拟外接键盘：电脑输入法的候选词留在电脑，确认后的文字进模拟器；退格/回车/方向键都发 |
-| **给 AI 用** | core 提供的 `scrcpy_screenshot` / `scrcpy_locate` / `scrcpy_tap` / `scrcpy_input` 等工具，权限四项 × 三态 |
-| **画质** | 有线（本地）1/2·60fps 默认，可调原画 / 120fps；切走自动暂停、回来补 GOP 立刻出画 |
+| **一台手机** | 侧栏标签页里就是完整画面：手机外框、刘海、导航栏，按容器等比缩放 |
+| **开机 / 切换** | 没启动的实例点一下就 `ldconsole launch`，等开机完成自动出画（首次 30–60 秒）；多实例在一个弹层里切 |
+| **点、拖、滑** | 鼠标按下/移动/抬起 = 真触摸事件（走 scrcpy control 通道，不是 `input tap` 轮询） |
+| **键盘直输** | 打开「键盘」开关，电脑输入法候选词留在电脑，确认后的字进手机；退格/回车/Esc 都发 |
+| **装 APK** | 工具栏「安装」，选 `.apk` 直接 `adb install -r`，装完弹提示 |
+| **截图** | 存到 `图片\dsh-phone\shot-<时间>.png`，面板里提示路径 |
+| **重连** | 画面卡住时点一下，停流→重起，不用退出面板 |
+| **断开画面** | 只停投屏，模拟器继续在后台跑（省 CPU，回来点一下就接上） |
 
 ---
 
 ## 环境要求
 
 - Windows 10/11，**DSH >= 0.2.1**
-- **雷电模拟器 9**（LDPlayer 9；5/4 理论上同名命令也能用，未实测）
-- **`dsh-scrcpy-core`**（不装它本包不激活）
-- `adb`：优先用 Android SDK 的 platform-tools（雷电自带的 adb 版本旧，只作兜底）
+- **雷电模拟器 9**（LDPlayer 9；5/4 未实测）
+- `adb`：优先 Android SDK 的 platform-tools（雷电自带的版本旧，只作兜底）
 - 雷电设置里 **ADB 调试** 打开（默认就是开的）
 
 ---
 
 ## 安装
 
-### 插件面板（推荐）
-
-1. 先装 `@nszzj/dsh-scrcpy-core`
-2. 再装 `dsh-ldplayer-scrcpy`（npm 包名 / `.tgz` / `github:` 规格都行）
-3. **完全退出 DSH 再打开**（宿主半区改动只有重启才生效）
-
-### 本地目录（开发用）
-
-把本仓库放进 profile 的 `node_modules`，再把包名加进 `package.json` 的 `dsh.profile.bundles`：
+把包放进 profile 的 `node_modules`，并在 `package.json` 里登记：
 
 ```json
 {
-  "dependencies": { "dsh-ldplayer-scrcpy": "file:E:/dsh-plugins/dsh-ldplayer-scrcpy" },
-  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "...", "dsh-ldplayer-scrcpy"] } }
+  "dependencies": { "dsh-phone": "file:E:/dsh-plugins/dsh-phone" },
+  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "...", "dsh-phone"] } }
 }
 ```
 
-`cordis.patch.yml` 会插自己那一行（**只插自己**，别和 core 抢 id）。
+`cordis.patch.yml` 只插自己这一行（同 id 插两次会让 DSH 起不来）。
+装完**完全退出 DSH 再打开**（宿主半区改动只有重启才生效）。
 
 ---
 
 ## 用法
 
-1. DSH 的「投屏」（有的版本叫「scrcpy 菜单」）→ 展开菜单，会多出一组 **雷电**：
-   - 绿色点 = 已连接；灰色点 = 实例没启动
-   - 没启动的实例点 **启动**；已连接的实例点 **投屏** 打开侧栏标签页
-2. 侧栏里就是雷电的画面：点、拖、滚轮都行
-3. 底部「键盘输入」开关打开、点一下画面 → 电脑键盘直接往模拟器里打字
-4. 「设置」里配 AI 权限（截图 / 控制 / 按键 / 输入，各自 禁止 / 每次确认 / 无需确认）
-
-> 雷电自己的窗口不用关，最小化也不影响投屏；**不要**在雷电里改分辨率/DPI 后不重启，
-> 中途换档需要断开重连（scrcpy 的限制）。
+1. 会话右上角点 **手机**（或侧栏里的「手机」标签页）→ 面板加载，自动接上最近用过的那台实例
+2. 实例没开机 → 点「开机」，看着进度走完就是桌面
+3. 顶部芯片点开可以 **切换实例 / 刷新 / 断开画面**
+4. 底部：返回、主页、多任务 ｜ 重连、键盘、装 APK、音量±、电源
+5. 设置（右上角齿轮）里可以填雷电安装目录；留空自动检测
 
 ---
 
-## 连接设置
+## 它怎么接起来的
 
-| 字段 | 说明 |
-|---|---|
-| **雷电安装目录** | 留空 = 自动检测：注册表卸载项 `leidian9` → `LDPLAYER_PATH` → `ldconsole.exe` 所在目录 → 常见安装路径（`C:\LDPlayer\LDPlayer9`、`D:\leidian\LDPlayer9` …） |
-| **adb 路径** | 留空 = 自动检测：`adbPath` 配置 → `ADB` 环境变量 → Android SDK `platform-tools` → 雷电自带 `adb.exe` → `PATH` |
-| **画面四件套** | 有线（本地模拟器按有线算）：缩放 `1 / 1/2 / 1/3 / 1/4`、帧率 `120 / 90 / 60 / 30 / 15` |
+```
+DSH 主进程（lib/index.js）
+  ├─ http://127.0.0.1:39571/      → web/ 里的手机页面
+  ├─ ws://127.0.0.1:39571/ws      → 画面（裸 H.264 annex-B）+ 触控/按键/命令
+  ├─ 雷电：ldconsole list2 / launch，adb 5555+2×index，机型对不上时扫 adb 兜底
+  └─ scrcpy-server 4.1：adb push → app_process → 视频/控制两条 adb forward
 
-配置文件写在 `%USERPROFILE%\.dsh\dsh-ldplayer-scrcpy.json`。
+DSH 渲染进程（client/client.js）
+  ├─ 注册 sidebarRightTabs: dsh-phone-pane（标题「手机」）
+  ├─ 面板内容 = iframe → http://127.0.0.1:39571/
+  └─ 会话右上角「手机」按钮 → sidebarRight.openTab('dsh-phone-pane')
+```
 
----
+画面在浏览器里用 **WebCodecs** 解：每个 WS 二进制消息是一个 annex-B 访问单元，SPS/PPS 单独一包先到，
+顺着 `VideoDecoder` 画到 canvas；坐标按 canvas 实际显示尺寸换算成设备像素再发回去。
 
-## 实例 ↔ adb 端口怎么对上的
-
-雷电 9 的实例按序号占端口：**0 号 = `127.0.0.1:5555`，1 号 = `5557`，2 号 = `5559`**（步长 2）。
-
-插件先用这个公式连；连上后拿 `getprop ro.product.model` 和实例配置里的
-`propertySettings.phoneModel`（`vms/config/leidianN.config`）对一下，
-**对不上就扫一遍本机 adb 设备、按机型换到正确的串号**——所以手动改过端口/机型也能用。
+```
+dsh-phone/
+├── package.json            # dsh.bundle.patch + dsh.client
+├── cordis.patch.yml        # 只插自己
+├── lib/index.js            # 宿主：实例、adb、scrcpy、WS、截图、装 APK
+├── client/client.js        # 渲染层：侧栏标签页 + 顶栏按钮
+├── web/                    # 手机界面（index.html / phone.css / phone.js）
+├── resources/scrcpy-server-v4.1
+├── docs/shot.png
+├── icon.svg
+├── LICENSE                 # MIT
+└── THIRD_PARTY_NOTICES.md
+```
 
 ---
 
 ## 已知限制
 
-- **只认一个雷电安装**（优先 9；多版本共存时只列注册表/常见路径命中的那个）
-- **没有声音**（`audio=false`；模拟器自己的窗口还有声音）
-- **投屏是变化驱动**：画面完全静止时帧计数不涨是正常的
-- 首次冷启动要等系统起来（10–60 秒，取决于机器和镜像）
-- 雷电是 Android 9 的软件编码器（`OMX.google.h264.encoder`），1080p 原画 + 120fps 会吃 CPU，建议 1/2 · 60
-- UHID 键盘需要模拟器 Android 9+ 且 `/dev/uhid` 可写（雷电 9 默认满足；不满足时面板会显示「键盘未接管」，文字注入仍可用）
-- `Ctrl+C` 取设备剪贴板：AOSP 没实现 `cmd clipboard`，雷电上会静默失败
+- **引擎是雷电**：换 Google 官方模拟器要动 Hyper-V，和雷电冲突，没做
+- **没声音**（`audio=false`）
+- **旋转**：雷电的显示方向是实例配置固定的，`settings put user_rotation` 不改画面，所以没做旋转按钮
+- 冷启动要等系统起来（30–60 秒，取决于机器和镜像）
+- 雷电是 Android 9 的软件编码器，1080p 原画 60fps 吃 CPU，默认 1/2 · 60
+- 侧栏很窄时手机按高度缩放，画面会小一圈（等比，不裁切）
 
 ---
-
-## 开发
-
-```
-dsh-ldplayer-scrcpy/
-├── package.json           # dsh.bundle.patch（本包是 bundle 层）
-├── cordis.patch.yml       # 只插自己那一行
-├── lib/index.js           # 宿主半区：实例发现 / adb / 起流 / 注入 / 配置
-├── resources/scrcpy-server-v4.1
-├── icon.svg
-├── README.md
-├── LICENSE                # MIT
-└── THIRD_PARTY_NOTICES.md # scrcpy-server (Apache-2.0) + 协议层改写来源 (MIT)
-```
-
-改完 `lib/index.js` 要**完全退出 DSH 再开**；构建戳 `PROVIDER_BUILD` 会显示在「连接设置」按钮行左边，
-用于确认跑的是不是新包。
 
 ## 许可
 
 MIT。随包分发的 `resources/scrcpy-server-v4.1` 来自 [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)（Apache-2.0）；
-投屏协议层改写自 [`@nszzj/dsh-android-scrcpy`](https://github.com/ns-zzj/dsh-android-scrcpy)（MIT）。
+WS 分帧 / UHID 键盘 / scrcpy 包解析等协议层改写自 [`@nszzj/dsh-android-scrcpy`](https://github.com/ns-zzj/dsh-android-scrcpy)（MIT）。
 完整许可见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。

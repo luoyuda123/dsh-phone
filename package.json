@@ -1,11 +1,12 @@
 {
-  "name": "dsh-ldplayer-scrcpy",
+  "name": "dsh-phone",
   "version": "1.0.0",
-  "description": "DSH 的雷电模拟器 provider —— 把雷电模拟器实例接进 DSH 右侧栏：实例发现与启动、scrcpy 投屏、点按与键盘输入",
+  "description": "DSH 侧栏里的手机 —— 雷电模拟器实例在右侧栏直接开机、出画面、触控与键盘，不依赖其他插件",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./client/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -13,11 +14,19 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ]
     }
   },
   "files": [
     "icon.svg",
     "lib",
+    "client",
+    "web",
     "resources",
     "cordis.patch.yml",
     "README.md",
@@ -30,15 +39,11 @@
   "keywords": [
     "dsh",
     "cordis",
+    "phone",
     "scrcpy",
     "ldplayer",
     "emulator",
     "android"
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/luoyuda123/dsh-ldplayer-scrcpy.git"
-  },
-  "homepage": "https://github.com/luoyuda123/dsh-ldplayer-scrcpy#readme",
   "license": "MIT"
 }

@@ -1,4 +1,4 @@
-# 第三方组件与许可（dsh-ldplayer-scrcpy）
+# 第三方组件与许可（dsh-phone）
 
 本包**随包发布**下列第三方组件，并**改写**了一份 MIT 代码里的投屏协议层。它们的许可与出处如下；本包自身是 **MIT**（见 `package.json` 的 `license`）。
 
