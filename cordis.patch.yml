@@ -1,0 +1,13 @@
+# dsh-ldplayer-scrcpy bundle patch
+#
+# 本包以「bundle」形式挂载：把包加入 profile 的 dsh.profile.bundles 后，
+# 这一层 patch 会向组合树插入自己这一行（宿主半区）。
+#
+# ⚠️ 只插自己这一行：
+#    两个 bundle 层各插一条同 id 条目，组合结果里会留下两条同 id 条目，
+#    挂载时被 EntryGroup.update 以 `duplicate loader entry id` 拒绝、启动直接失败。
+#
+# ⚠️ 依赖 dsh-scrcpy-core：没装 core 时本包因 inject 不满足而静默不激活（设计如此）。
+- insert:
+    - id: ldplayer-scrcpy
+      name: "dsh-ldplayer-scrcpy"
